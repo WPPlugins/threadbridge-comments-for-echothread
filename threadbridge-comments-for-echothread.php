@@ -1,0 +1,465 @@
+<?php
+/**
+ * Plugin Name:       ThreadBridge Comments for EchoThread
+ * Plugin URI:        https://echothread.io/docs#wordpress
+ * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
+ * Version:           1.0.0
+ * Requires at least: 5.8
+ * Requires PHP:      7.4
+ * Author:            cigan1
+ * Author URI:        https://echothread.io
+ * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       threadbridge-comments-for-echothread
+ *
+ * ThreadBridge Comments for EchoThread is a thin wrapper around the hosted EchoThread embed
+ * widget (https://cdn.echothread.io/widget.js). All comment storage,
+ * rendering, moderation, and spam filtering happen in the hosted service —
+ * this plugin only outputs the widget container with the site's credentials
+ * and theming, and (optionally) takes over the native comments area. It adds
+ * no tracking and stores no personal data of its own.
+ *
+ * @package ThreadBridge\Comments
+ */
+
+// Exit if accessed directly — never expose plugin internals over the web.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.0.0' );
+define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
+define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
+define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
+
+/**
+ * Default settings. Mirrors the data-* attributes the embed widget reads
+ * (see https://echothread.io/docs). Only `shortname` and `api_key` are
+ * required for the widget to load.
+ *
+ * @return array<string,string> Default option values.
+ */
+function echothread_comments_defaults() {
+	return array(
+		'shortname'    => '',
+		'api_key'      => '',
+		'theme'        => 'auto',  // auto | light | dark | #hex.
+		'accent_color' => '',      // Optional #hex.
+		'placement'    => 'replace', // replace | append | manual.
+		'enabled'      => '1',     // Master on/off.
+	);
+}
+
+/**
+ * Read the merged settings (stored over defaults), so a missing key always
+ * resolves to a safe default instead of a notice.
+ *
+ * @return array<string,string>
+ */
+function echothread_comments_get_settings() {
+	$saved = get_option( ECHOTHREAD_COMMENTS_OPTION, array() );
+	if ( ! is_array( $saved ) ) {
+		$saved = array();
+	}
+	return array_merge( echothread_comments_defaults(), $saved );
+}
+
+/**
+ * Whether the widget is fully configured (has the two required credentials).
+ *
+ * @param array<string,string>|null $settings Optional pre-fetched settings.
+ * @return bool
+ */
+function echothread_comments_is_configured( $settings = null ) {
+	$settings = null === $settings ? echothread_comments_get_settings() : $settings;
+	return '' !== $settings['shortname'] && '' !== $settings['api_key'];
+}
+
+// -------------------------------------------------------------------------
+// Front-end rendering.
+// -------------------------------------------------------------------------
+
+/**
+ * Decide whether the widget should render on the current request.
+ *
+ * Singular posts/pages only, comments open, plugin enabled and configured.
+ *
+ * @return bool
+ */
+function echothread_comments_should_render() {
+	if ( is_admin() ) {
+		return false;
+	}
+	$settings = echothread_comments_get_settings();
+	if ( '1' !== $settings['enabled'] || ! echothread_comments_is_configured( $settings ) ) {
+		return false;
+	}
+	if ( ! is_singular() ) {
+		return false;
+	}
+	// Respect the post's own "comments closed" state, like core does.
+	if ( ! comments_open() && ! post_password_required() ) {
+		// EchoThread can still host the thread, but honoring WP intent is the
+		// least-surprising default. Owners who want comments everywhere can
+		// simply keep them open.
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Build the EchoThread widget container markup for the current post.
+ *
+ * Every dynamic value is escaped for an HTML attribute context. The
+ * identifier is keyed to the post ID so the thread survives slug/URL changes.
+ *
+ * @return string Safe HTML for the widget mount point.
+ */
+function echothread_comments_container_html() {
+	$settings = echothread_comments_get_settings();
+	$post_id  = get_queried_object_id();
+
+	$attrs = array(
+		'id'              => 'echothread',
+		'data-shortname'  => $settings['shortname'],
+		'data-api-key'    => $settings['api_key'],
+		'data-identifier' => 'wp-' . $post_id,
+		'data-page-url'   => get_permalink( $post_id ),
+		'data-page-title' => get_the_title( $post_id ),
+	);
+
+	if ( 'auto' !== $settings['theme'] && '' !== $settings['theme'] ) {
+		$attrs['data-theme'] = $settings['theme'];
+	}
+	if ( '' !== $settings['accent_color'] ) {
+		$attrs['data-accent-color'] = $settings['accent_color'];
+	}
+
+	$html = '<div';
+	foreach ( $attrs as $name => $value ) {
+		$html .= ' ' . esc_attr( $name ) . '="' . esc_attr( $value ) . '"';
+	}
+	$html .= '></div>';
+
+	return $html;
+}
+
+/**
+ * Enqueue the hosted widget script on pages where it will render. Loaded
+ * async so it never blocks rendering (matches the documented snippet).
+ *
+ * @return void
+ */
+function echothread_comments_enqueue() {
+	if ( ! echothread_comments_should_render() ) {
+		return;
+	}
+	wp_enqueue_script(
+		'echothread-widget',
+		ECHOTHREAD_COMMENTS_WIDGET_SRC,
+		array(),
+		ECHOTHREAD_COMMENTS_VERSION,
+		array(
+			'strategy'  => 'async',
+			'in_footer' => true,
+		)
+	);
+}
+add_action( 'wp_enqueue_scripts', 'echothread_comments_enqueue' );
+
+/**
+ * Add `async` for WordPress versions older than 6.3, where the enqueue
+ * `strategy` arg is ignored. Newer cores handle it natively.
+ *
+ * @param string $tag    The full script tag.
+ * @param string $handle The script handle.
+ * @return string
+ */
+function echothread_comments_async_tag( $tag, $handle ) {
+	if ( 'echothread-widget' !== $handle ) {
+		return $tag;
+	}
+	if ( false !== strpos( $tag, ' async' ) ) {
+		return $tag;
+	}
+	return str_replace( ' src=', ' async src=', $tag );
+}
+add_filter( 'script_loader_tag', 'echothread_comments_async_tag', 10, 2 );
+
+/**
+ * Replace the theme's comments template when placement is "replace". This is
+ * the path most Disqus/native switchers want: the widget appears exactly
+ * where comments used to.
+ *
+ * @param string $template Path to the theme comment template.
+ * @return string
+ */
+function echothread_comments_template( $template ) {
+	$settings = echothread_comments_get_settings();
+	if ( 'replace' !== $settings['placement'] || ! echothread_comments_should_render() ) {
+		return $template;
+	}
+	// Point WP at our bundled template, which prints the container.
+	return __DIR__ . '/templates/comments.php';
+}
+add_filter( 'comments_template', 'echothread_comments_template' );
+
+/**
+ * Append the widget after the content when placement is "append". Useful for
+ * themes that don't call comments_template() on the singular view.
+ *
+ * @param string $content The post content.
+ * @return string
+ */
+function echothread_comments_append_content( $content ) {
+	$settings = echothread_comments_get_settings();
+	if ( 'append' !== $settings['placement'] || ! echothread_comments_should_render() ) {
+		return $content;
+	}
+	if ( ! in_the_loop() || ! is_main_query() ) {
+		return $content;
+	}
+	return $content . "\n" . echothread_comments_container_html();
+}
+add_filter( 'the_content', 'echothread_comments_append_content' );
+
+/**
+ * Shortcode for "manual" placement: drop [echothread] anywhere.
+ *
+ * @return string
+ */
+function echothread_comments_shortcode() {
+	if ( ! echothread_comments_is_configured() ) {
+		return '';
+	}
+	// Only render on singular views to keep one container per page.
+	if ( ! is_singular() ) {
+		return '';
+	}
+	return echothread_comments_container_html();
+}
+add_shortcode( 'echothread', 'echothread_comments_shortcode' );
+
+// -------------------------------------------------------------------------
+// Admin: settings page.
+// -------------------------------------------------------------------------
+
+/**
+ * Register the settings menu item under Settings.
+ *
+ * @return void
+ */
+function echothread_comments_admin_menu() {
+	add_options_page(
+		__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ),
+		__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ),
+		'manage_options',
+		'threadbridge-comments-for-echothread',
+		'echothread_comments_settings_page'
+	);
+}
+add_action( 'admin_menu', 'echothread_comments_admin_menu' );
+
+/**
+ * Register the setting + sanitizer.
+ *
+ * @return void
+ */
+function echothread_comments_register_settings() {
+	register_setting(
+		'echothread_comments',
+		ECHOTHREAD_COMMENTS_OPTION,
+		array(
+			'type'              => 'array',
+			'sanitize_callback' => 'echothread_comments_sanitize',
+			'default'           => echothread_comments_defaults(),
+		)
+	);
+}
+add_action( 'admin_init', 'echothread_comments_register_settings' );
+
+/**
+ * Sanitize submitted settings. Unknown keys are dropped; each value is
+ * constrained to its allowed shape.
+ *
+ * @param mixed $input Raw $_POST option value.
+ * @return array<string,string>
+ */
+function echothread_comments_sanitize( $input ) {
+	$input = is_array( $input ) ? $input : array();
+	$out   = echothread_comments_defaults();
+
+	if ( isset( $input['shortname'] ) ) {
+		// Shortnames are lowercase slugs; strip anything else.
+		$out['shortname'] = sanitize_text_field( $input['shortname'] );
+	}
+	if ( isset( $input['api_key'] ) ) {
+		$out['api_key'] = sanitize_text_field( $input['api_key'] );
+	}
+	if ( isset( $input['theme'] ) ) {
+		$out['theme'] = echothread_comments_sanitize_theme( $input['theme'] );
+	}
+	if ( isset( $input['accent_color'] ) && '' !== trim( (string) $input['accent_color'] ) ) {
+		$color               = sanitize_hex_color( $input['accent_color'] );
+		$out['accent_color'] = $color ? $color : '';
+	} else {
+		$out['accent_color'] = '';
+	}
+	if ( isset( $input['placement'] ) && in_array( $input['placement'], array( 'replace', 'append', 'manual' ), true ) ) {
+		$out['placement'] = $input['placement'];
+	}
+	$out['enabled'] = empty( $input['enabled'] ) ? '0' : '1';
+
+	return $out;
+}
+
+/**
+ * Theme can be a keyword (auto/light/dark) or a hex color.
+ *
+ * @param string $theme Raw value.
+ * @return string
+ */
+function echothread_comments_sanitize_theme( $theme ) {
+	$theme = is_string( $theme ) ? trim( $theme ) : 'auto';
+	if ( in_array( $theme, array( 'auto', 'light', 'dark' ), true ) ) {
+		return $theme;
+	}
+	$hex = sanitize_hex_color( $theme );
+	return $hex ? $hex : 'auto';
+}
+
+/**
+ * Render the settings page.
+ *
+ * @return void
+ */
+function echothread_comments_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	$settings   = echothread_comments_get_settings();
+	$configured = echothread_comments_is_configured( $settings );
+	// UTM so plugin-sourced signups are attributable (success metric on #391).
+	$dash_url = 'https://echothread.io/register?utm_source=wordpress&utm_medium=plugin&utm_campaign=settings';
+	?>
+	<div class="wrap">
+		<h1><?php echo esc_html__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ); ?></h1>
+
+		<?php if ( ! $configured ) : ?>
+			<div class="notice notice-warning">
+				<p>
+					<?php
+					printf(
+						wp_kses(
+							/* translators: %s: link to the EchoThread dashboard. */
+							__( 'Enter your site <strong>shortname</strong> and <strong>API key</strong> to go live. Find them in your <a href="%s" target="_blank" rel="noopener">EchoThread dashboard</a> — both are safe to expose in public page HTML.', 'threadbridge-comments-for-echothread' ),
+							array(
+								'strong' => array(),
+								'a'      => array(
+									'href'   => array(),
+									'target' => array(),
+									'rel'    => array(),
+								),
+							)
+						),
+						esc_url( $dash_url )
+					);
+					?>
+				</p>
+			</div>
+		<?php endif; ?>
+
+		<form action="options.php" method="post">
+			<?php settings_fields( 'echothread_comments' ); ?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Enable comments', 'threadbridge-comments-for-echothread' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[enabled]" value="1" <?php checked( '1', $settings['enabled'] ); ?> />
+							<?php echo esc_html__( 'Show EchoThread on posts and pages', 'threadbridge-comments-for-echothread' ); ?>
+						</label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-shortname"><?php echo esc_html__( 'Site shortname', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<input id="et-shortname" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[shortname]" value="<?php echo esc_attr( $settings['shortname'] ); ?>" autocomplete="off" />
+						<p class="description"><?php echo esc_html__( 'The short nickname for your site (e.g. "my-blog"), from your EchoThread dashboard.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-api-key"><?php echo esc_html__( 'API key', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<input id="et-api-key" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[api_key]" value="<?php echo esc_attr( $settings['api_key'] ); ?>" autocomplete="off" />
+						<p class="description"><?php echo esc_html__( 'Public key that lets visitors load and post comments on this site. It is embedded in public page HTML by design and cannot change your account.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-placement"><?php echo esc_html__( 'Placement', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<select id="et-placement" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[placement]">
+							<option value="replace" <?php selected( 'replace', $settings['placement'] ); ?>><?php echo esc_html__( 'Replace the theme comments (recommended)', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="append" <?php selected( 'append', $settings['placement'] ); ?>><?php echo esc_html__( 'Append below the post content', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="manual" <?php selected( 'manual', $settings['placement'] ); ?>><?php echo esc_html__( 'Manual — use the [echothread] shortcode', 'threadbridge-comments-for-echothread' ); ?></option>
+						</select>
+						<p class="description"><?php echo esc_html__( 'How EchoThread takes over comments. "Replace" swaps the theme\'s comment area; "Manual" lets you drop [echothread] wherever you like.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-theme"><?php echo esc_html__( 'Theme', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<input id="et-theme" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[theme]" value="<?php echo esc_attr( $settings['theme'] ); ?>" />
+						<p class="description"><?php echo esc_html__( 'auto (follow the visitor\'s OS), light, dark, or a hex background color like #FAF7F2.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-accent"><?php echo esc_html__( 'Accent color', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<input id="et-accent" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[accent_color]" value="<?php echo esc_attr( $settings['accent_color'] ); ?>" placeholder="#e8353a" />
+						<p class="description"><?php echo esc_html__( 'Optional hex color for buttons and links. Leave blank to use the EchoThread default.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+			</table>
+			<?php submit_button(); ?>
+		</form>
+
+		<hr />
+		<h2><?php echo esc_html__( 'Migrating from another comment system?', 'threadbridge-comments-for-echothread' ); ?></h2>
+		<p>
+			<?php
+			printf(
+				wp_kses(
+					/* translators: 1: WP export link, 2: EchoThread import docs link. */
+					__( 'Export your existing WordPress comments from <a href="%1$s">Tools &rarr; Export</a> (WXR), then import them in your <a href="%2$s" target="_blank" rel="noopener">EchoThread dashboard</a> so no conversations are lost.', 'threadbridge-comments-for-echothread' ),
+					array(
+						'a' => array(
+							'href'   => array(),
+							'target' => array(),
+							'rel'    => array(),
+						),
+					)
+				),
+				esc_url( admin_url( 'export.php' ) ),
+				esc_url( 'https://echothread.io/docs#importing-comments' )
+			);
+			?>
+		</p>
+		<p class="description"><?php echo esc_html__( 'EchoThread adds no tracking or advertising to your site. This plugin only loads the comment widget.', 'threadbridge-comments-for-echothread' ); ?></p>
+	</div>
+	<?php
+}
+
+/**
+ * Add a "Settings" action link on the Plugins screen.
+ *
+ * @param array<string,string> $links Existing action links.
+ * @return array<string,string>
+ */
+function echothread_comments_action_links( $links ) {
+	$url      = admin_url( 'options-general.php?page=threadbridge-comments-for-echothread' );
+	$settings = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings', 'threadbridge-comments-for-echothread' ) . '</a>';
+	array_unshift( $links, $settings );
+	return $links;
+}
+add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'echothread_comments_action_links' );

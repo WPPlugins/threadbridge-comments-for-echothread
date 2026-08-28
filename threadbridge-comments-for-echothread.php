@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       ThreadBridge Comments for EchoThread
+ * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -12,7 +12,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       threadbridge-comments-for-echothread
  *
- * ThreadBridge Comments for EchoThread is a thin wrapper around the hosted EchoThread embed
+ * Comments – EchoThread is a thin wrapper around the hosted EchoThread embed
  * widget (https://cdn.echothread.io/widget.js). All comment storage,
  * rendering, moderation, and spam filtering happen in the hosted service —
  * this plugin only outputs the widget container with the site's credentials
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.1.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.2.0' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
@@ -282,8 +282,8 @@ add_shortcode( 'echothread', 'echothread_comments_shortcode' );
  */
 function echothread_comments_admin_menu() {
 	add_options_page(
-		__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ),
-		__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ),
+		__( 'EchoThread Comments', 'threadbridge-comments-for-echothread' ),
+		__( 'EchoThread Comments', 'threadbridge-comments-for-echothread' ),
 		'manage_options',
 		'threadbridge-comments-for-echothread',
 		'echothread_comments_settings_page'
@@ -374,7 +374,7 @@ function echothread_comments_settings_page() {
 	$dash_url = 'https://echothread.io/register?utm_source=wordpress&utm_medium=plugin&utm_campaign=settings';
 	?>
 	<div class="wrap">
-		<h1><?php echo esc_html__( 'ThreadBridge Comments for EchoThread', 'threadbridge-comments-for-echothread' ); ?></h1>
+		<h1><?php echo esc_html__( 'EchoThread Comments', 'threadbridge-comments-for-echothread' ); ?></h1>
 
 		<?php if ( ! $configured ) : ?>
 			<div class="notice notice-warning">

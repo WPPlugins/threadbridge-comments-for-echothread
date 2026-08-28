@@ -1,14 +1,14 @@
-=== ThreadBridge Comments for EchoThread ===
+=== Comments – EchoThread ===
 Contributors: cigan1
-Tags: comments, privacy, spam, threaded comments, moderation
+Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Fast, privacy-first comments for WordPress: threaded replies, reactions, and ML spam filtering. No ads, no tracking, no data resale.
+A fast, privacy-first Disqus alternative for WordPress: threaded comments, reactions, and ML spam filtering. No ads, no tracking, no data resale.
 
 == Description ==
 
@@ -20,6 +20,7 @@ It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded 
 
 * **Privacy-first** — no ad tech, no third-party trackers, no data resale. GDPR-friendly.
 * **AI / ML spam filtering** — machine-learning moderation catches AI-generated comment spam that keyword filters miss.
+* **Real moderation controls** — a per-site restricted-word list, ban or trust individual commenters in one click, and auto-close discussions on older posts.
 * **Threaded replies & reactions** — a modern discussion UX, not a flat list.
 * **Fast** — one async script, zero render-blocking, no jQuery.
 * **Free tier** — get started without a credit card.
@@ -29,7 +30,7 @@ It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded 
 
 1. Create a free account and a site at [echothread.io](https://echothread.io/register?utm_source=wordpress&utm_medium=plugin&utm_campaign=readme).
 2. Install and activate this plugin.
-3. Go to **Settings → ThreadBridge Comments for EchoThread**, paste your **shortname** and **API key**.
+3. Go to **Settings → EchoThread Comments**, paste your **shortname** and **API key**.
 4. Choose placement — *Replace the theme comments* (recommended), *Append below content*, or *Manual* via the `[echothread]` shortcode.
 
 That's it. Comments render on your posts immediately.
@@ -42,7 +43,7 @@ This plugin loads `https://cdn.echothread.io/widget.js` on singular posts/pages 
 
 1. Upload the `threadbridge-comments-for-echothread` folder to `/wp-content/plugins/`, or install via **Plugins → Add New**.
 2. Activate the plugin through the **Plugins** screen.
-3. Visit **Settings → ThreadBridge Comments for EchoThread** and enter your site **shortname** and **API key** from your EchoThread dashboard.
+3. Visit **Settings → EchoThread Comments** and enter your site **shortname** and **API key** from your EchoThread dashboard.
 4. Save. Comments appear on your posts according to the placement you chose.
 
 == Frequently Asked Questions ==
@@ -80,6 +81,10 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 
 == Changelog ==
 
+= 1.2.0 =
+* Renamed to “Comments – EchoThread”. Same plugin, same settings, same slug — the old name hid what it actually does. The settings screen now lives under **Settings → EchoThread Comments**.
+* The feature list now mentions the moderation tools that shipped alongside it: a per-site restricted-word list, per-commenter ban/trust, and auto-closing discussions on older posts.
+
 = 1.1.0 =
 * Fixed: "Replace the theme comments" now works on block themes. Block themes render a comments block instead of calling the classic comments template, so on every default theme since Twenty Twenty-Two the recommended placement silently did nothing and the native comments stayed put.
 * Fixed: on classic themes the widget no longer breaks out of the content column. The replacement template re-declares the comment area's wrapper, so themes that constrain comment width keep constraining it.
@@ -89,6 +94,9 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+A rename only — the plugin is now “Comments – EchoThread” and its settings screen is at Settings → EchoThread Comments. No configuration changes, nothing to redo.
 
 = 1.1.0 =
 Fixes "Replace the theme comments" on block themes, where it previously did nothing. Recommended for anyone on Twenty Twenty-Two or later.

@@ -2,9 +2,9 @@
 Contributors: cigan1
 Tags: comments, privacy, spam, threaded comments, moderation
 Requires at least: 5.8
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Fast, privacy-first comments for WordPress: threaded replies, reactions, and ML 
 
 **EchoThread** is a lightweight, privacy-first comment system — a modern [Disqus alternative](https://echothread.io) that doesn't sell your readers' data or inject ads. This plugin drops EchoThread into any WordPress theme with no code: enter your site key, choose where comments appear, and you're live.
 
-It's a thin wrapper around the hosted EchoThread widget (~37 KB gzipped, loaded async from a CDN). All storage, rendering, moderation, and spam filtering happen in the hosted service, so the plugin adds **no tracking, no database tables, and no page-weight beyond the widget script**.
+It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded async from a CDN). All storage, rendering, moderation, and spam filtering happen in the hosted service, so the plugin adds **no tracking, no database tables, and no page-weight beyond the widget script**.
 
 = Why EchoThread =
 
@@ -57,7 +57,7 @@ Yes. The API key is a public, embeddable credential designed to live in page HTM
 
 = Will this slow down my site? =
 
-No. The widget is ~37 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
+No. The widget is ~55 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
 
 = Can I migrate my existing WordPress or Disqus comments? =
 
@@ -73,15 +73,25 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 
 == Screenshots ==
 
-1. The settings screen — enter your shortname and API key, pick placement and theme.
-2. EchoThread comments rendered on a post: threaded replies and reactions.
+1. The whole setup: paste your shortname and API key, choose where comments go, save. No code, no database tables.
+2. EchoThread on a post — threaded replies, emoji reactions, and one-tap Google or GitHub sign-in. No ads anywhere in the thread.
+3. The hosted moderation queue: ML spam filtering flags the junk before readers see it, and you can approve, reject, ban, or trust a commenter in one click.
+4. The same thread on a phone — the widget is responsive out of the box and inherits your theme's light or dark mode.
 
 == Changelog ==
+
+= 1.1.0 =
+* Fixed: "Replace the theme comments" now works on block themes. Block themes render a comments block instead of calling the classic comments template, so on every default theme since Twenty Twenty-Two the recommended placement silently did nothing and the native comments stayed put.
+* Fixed: on classic themes the widget no longer breaks out of the content column. The replacement template re-declares the comment area's wrapper, so themes that constrain comment width keep constraining it.
+* Tested up to WordPress 7.1.
 
 = 1.0.0 =
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.1.0 =
+Fixes "Replace the theme comments" on block themes, where it previously did nothing. Recommended for anyone on Twenty Twenty-Two or later.
 
 = 1.0.0 =
 First release of ThreadBridge Comments for EchoThread.

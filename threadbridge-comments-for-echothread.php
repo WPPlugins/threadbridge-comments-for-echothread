@@ -3,7 +3,7 @@
  * Plugin Name:       ThreadBridge Comments for EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.0.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.1.0' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
@@ -203,6 +203,37 @@ function echothread_comments_template( $template ) {
 	return __DIR__ . '/templates/comments.php';
 }
 add_filter( 'comments_template', 'echothread_comments_template' );
+
+/**
+ * Replace the `core/comments` block when placement is "replace".
+ *
+ * The `comments_template` filter above only fires for themes that call
+ * comments_template(). Block themes do not — Twenty Twenty-Two through
+ * Twenty Twenty-Five render a `core/comments` block instead — so on every
+ * default theme WordPress has shipped since 2022 the recommended placement
+ * silently did nothing and the site kept its native comments. This filter is
+ * the block-theme half of the same behaviour.
+ *
+ * render_block runs for every block on every page, so the block-name check
+ * comes first and everything else is short-circuited behind it.
+ *
+ * @param string              $block_content Rendered block HTML.
+ * @param array<string,mixed> $block         Parsed block.
+ * @return string
+ */
+function echothread_comments_render_block( $block_content, $block ) {
+	if ( ! isset( $block['blockName'] ) || 'core/comments' !== $block['blockName'] ) {
+		return $block_content;
+	}
+	$settings = echothread_comments_get_settings();
+	if ( 'replace' !== $settings['placement'] || ! echothread_comments_should_render() ) {
+		return $block_content;
+	}
+	return '<div id="comments" class="comments-area wp-block-comments">'
+		. echothread_comments_container_html()
+		. '</div>';
+}
+add_filter( 'render_block', 'echothread_comments_render_block', 10, 2 );
 
 /**
  * Append the widget after the content when placement is "append". Useful for

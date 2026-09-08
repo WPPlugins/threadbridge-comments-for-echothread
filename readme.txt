@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,7 @@ It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded 
 * **Fast** — one async script, zero render-blocking, no jQuery.
 * **Free tier** — get started without a credit card.
 * **Disqus migration** — import your existing comments via WXR so no conversations are lost.
+* **Real counts on your archives** — category, tag and home-page teasers show the live EchoThread count instead of the stale WordPress number a migration leaves behind.
 
 = How it works =
 
@@ -72,6 +73,16 @@ No. The plugin adds no analytics, no cookies, and no third-party trackers.
 
 Set placement to **Manual** and add the `[echothread]` shortcode wherever you want the thread to appear.
 
+= Why do my category pages say "0 Comments"? =
+
+Because WordPress stops counting once EchoThread hosts the comments — the number under a teaser comes from WordPress's own table, which nothing updates any more. A site that migrated from Disqus sees the count it had on the day it switched; a site that never used native comments sees zero.
+
+Turn on **Archive comment counts** in **Settings → EchoThread Comments** and those numbers come from EchoThread instead. It costs one request per page however many teasers are on it, and whatever your theme already prints stays exactly as it is if the request fails.
+
+= Can I put a comment count somewhere myself? =
+
+Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` for a specific post. Add `text="Join the discussion"` to choose what shows until the count arrives.
+
 == Screenshots ==
 
 1. The whole setup: paste your shortname and API key, choose where comments go, save. No code, no database tables.
@@ -80,6 +91,11 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 4. The same thread on a phone — the widget is responsive out of the box and inherits your theme's light or dark mode.
 
 == Changelog ==
+
+= 1.3.0 =
+* Added: real comment counts on category, tag, author and home-page listings. WordPress stops updating its own counts once EchoThread takes over, so those teasers showed a number frozen at migration time — or zero. Turn on **Archive comment counts** in the settings screen. One request fills a whole page, and your theme's existing markup is left alone if it fails.
+* Added: the `[echothread-count]` shortcode, for placing a count yourself.
+* Comment counts now include replies, matching the count shown on the post itself.
 
 = 1.2.0 =
 * Renamed to “Comments – EchoThread”. Same plugin, same settings, same slug — the old name hid what it actually does. The settings screen now lives under **Settings → EchoThread Comments**.
@@ -94,6 +110,9 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Fixes the "0 Comments" your category and home pages have been showing since you moved off WordPress comments. Enable **Archive comment counts** under Settings → EchoThread Comments.
 
 = 1.2.0 =
 A rename only — the plugin is now “Comments – EchoThread” and its settings screen is at Settings → EchoThread Comments. No configuration changes, nothing to redo.

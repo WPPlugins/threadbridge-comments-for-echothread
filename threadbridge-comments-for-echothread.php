@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,9 +27,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.2.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.0' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
+define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
 define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
 
 /**
@@ -47,6 +48,7 @@ function echothread_comments_defaults() {
 		'accent_color' => '',      // Optional #hex.
 		'placement'    => 'replace', // replace | append | manual.
 		'enabled'      => '1',     // Master on/off.
+		'counts'       => '1',     // Fill archive comment counts from EchoThread.
 	);
 }
 
@@ -272,6 +274,153 @@ function echothread_comments_shortcode() {
 add_shortcode( 'echothread', 'echothread_comments_shortcode' );
 
 // -------------------------------------------------------------------------
+// Archive comment counts.
+//
+// WordPress keeps its own comment count on wp_posts, and once a site moves to
+// EchoThread nothing updates it any more: a site that switched from Disqus
+// carries a number frozen on the day it left, and a site that never used
+// native comments shows 0 under every teaser. The widget cannot fix this — it
+// renders one thread, and a twenty-teaser archive would need twenty widgets.
+//
+// So the count is rendered as a placeholder and filled in by count.js, which
+// resolves a whole page of them in one request. See embed/src/count.js.
+// -------------------------------------------------------------------------
+
+/**
+ * Whether archive comment counts should be filled from EchoThread.
+ *
+ * @return bool
+ */
+function echothread_comments_counts_enabled() {
+	$settings = echothread_comments_get_settings();
+	return '1' === $settings['enabled']
+		&& '1' === $settings['counts']
+		&& echothread_comments_is_configured( $settings );
+}
+
+/**
+ * The placeholder markup for one post's comment count.
+ *
+ * The text passed in stays as the element's content, so a page whose count
+ * request fails, or a reader whose browser blocks the script, keeps exactly
+ * what the theme would have shown. Filling it in is an enhancement, never a
+ * prerequisite.
+ *
+ * @param int    $post_id  Post to count.
+ * @param string $fallback Text to show until (or unless) the count arrives.
+ * @return string Safe HTML.
+ */
+function echothread_comments_count_html( $post_id, $fallback ) {
+	return sprintf(
+		'<span class="echothread-comment-count" data-et-count="%1$s">%2$s</span>',
+		esc_attr( 'wp-' . (int) $post_id ),
+		esc_html( $fallback )
+	);
+}
+
+/**
+ * Replace the theme's comment-count text with an EchoThread placeholder.
+ *
+ * Hooked on both the modern and legacy filters because themes call whichever
+ * their vintage knows about, and a site running a ten-year-old theme is
+ * exactly the site whose native count has been wrong the longest.
+ *
+ * @param string $output The comment count text the theme is about to print.
+ * @return string
+ */
+function echothread_comments_count_text( $output ) {
+	if ( ! echothread_comments_counts_enabled() ) {
+		return $output;
+	}
+	$post_id = get_the_ID();
+	if ( ! $post_id ) {
+		return $output;
+	}
+	// Never wrap twice — both filters can fire for one call site.
+	if ( false !== strpos( (string) $output, 'data-et-count=' ) ) {
+		return $output;
+	}
+	return echothread_comments_count_html( $post_id, wp_strip_all_tags( (string) $output ) );
+}
+add_filter( 'get_comments_number_text', 'echothread_comments_count_text', 10, 1 );
+add_filter( 'comments_number', 'echothread_comments_count_text', 10, 1 );
+
+/**
+ * Shortcode for a count anywhere: [echothread-count] inside the loop, or
+ * [echothread-count id="123"] for a specific post.
+ *
+ * @param array<string,string>|string $atts Shortcode attributes.
+ * @return string
+ */
+function echothread_comments_count_shortcode( $atts ) {
+	if ( ! echothread_comments_counts_enabled() ) {
+		return '';
+	}
+	$atts    = shortcode_atts(
+		array(
+			'id'   => '',
+			'text' => '',
+		),
+		$atts,
+		'echothread-count'
+	);
+	$post_id = '' !== $atts['id'] ? (int) $atts['id'] : get_the_ID();
+	if ( ! $post_id ) {
+		return '';
+	}
+	return echothread_comments_count_html( $post_id, $atts['text'] );
+}
+add_shortcode( 'echothread-count', 'echothread_comments_count_shortcode' );
+
+/**
+ * Enqueue count.js wherever a count placeholder might be printed.
+ *
+ * Loaded on every front-end view rather than only on archives: a single post
+ * page usually prints the count in its header too, and the script is about a
+ * kilobyte and does nothing at all on a page with no placeholders in it.
+ *
+ * @return void
+ */
+function echothread_comments_enqueue_counts() {
+	if ( is_admin() || ! echothread_comments_counts_enabled() ) {
+		return;
+	}
+	wp_enqueue_script(
+		'echothread-count',
+		ECHOTHREAD_COMMENTS_COUNT_SRC,
+		array(),
+		ECHOTHREAD_COMMENTS_VERSION,
+		array(
+			'strategy'  => 'async',
+			'in_footer' => true,
+		)
+	);
+}
+add_action( 'wp_enqueue_scripts', 'echothread_comments_enqueue_counts' );
+
+/**
+ * count.js reads the site API key off its own script tag, so the enqueued tag
+ * needs the attribute (and `async` on cores older than 6.3, same as the
+ * widget).
+ *
+ * @param string $tag    The full script tag.
+ * @param string $handle The script handle.
+ * @return string
+ */
+function echothread_comments_count_tag( $tag, $handle ) {
+	if ( 'echothread-count' !== $handle ) {
+		return $tag;
+	}
+	$settings = echothread_comments_get_settings();
+	$attrs    = ' data-api-key="' . esc_attr( $settings['api_key'] ) . '"';
+	if ( false === strpos( $tag, ' async' ) ) {
+		$attrs .= ' async';
+	}
+	return str_replace( ' src=', $attrs . ' src=', $tag );
+}
+add_filter( 'script_loader_tag', 'echothread_comments_count_tag', 10, 2 );
+
+// -------------------------------------------------------------------------
 // Admin: settings page.
 // -------------------------------------------------------------------------
 
@@ -340,6 +489,7 @@ function echothread_comments_sanitize( $input ) {
 		$out['placement'] = $input['placement'];
 	}
 	$out['enabled'] = empty( $input['enabled'] ) ? '0' : '1';
+	$out['counts']  = empty( $input['counts'] ) ? '0' : '1';
 
 	return $out;
 }
@@ -410,6 +560,16 @@ function echothread_comments_settings_page() {
 							<input type="checkbox" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[enabled]" value="1" <?php checked( '1', $settings['enabled'] ); ?> />
 							<?php echo esc_html__( 'Show EchoThread on posts and pages', 'threadbridge-comments-for-echothread' ); ?>
 						</label>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php echo esc_html__( 'Archive comment counts', 'threadbridge-comments-for-echothread' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[counts]" value="1" <?php checked( '1', $settings['counts'] ); ?> />
+							<?php echo esc_html__( 'Show real comment counts on category, archive and home pages', 'threadbridge-comments-for-echothread' ); ?>
+						</label>
+						<p class="description"><?php echo esc_html__( 'WordPress stops updating its own comment counts once EchoThread takes over, so teasers show a stale number (or zero). With this on, those counts come from EchoThread instead — one request per page, whatever your theme already prints stays put if it fails. Use [echothread-count] to place one yourself.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>

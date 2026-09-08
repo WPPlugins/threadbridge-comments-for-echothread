@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.3.0
+ * Version:           1.3.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.1' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -287,6 +287,34 @@ add_shortcode( 'echothread', 'echothread_comments_shortcode' );
 // -------------------------------------------------------------------------
 
 /**
+ * Keep archive counts opt-in for sites that predate them.
+ *
+ * `counts` defaults to on, which is right for a fresh install — it is the
+ * headline feature and a new site has no archive markup to disturb. But the
+ * settings are read through array_merge( defaults, saved ), so a 1.2.0 install
+ * whose stored option has no `counts` key would silently adopt that default
+ * and start rewriting its archive markup during an automatic update. An update
+ * must not change what a live site renders without its owner asking, and the
+ * readme has always described this as a box you tick. So an install that
+ * already has settings but has never seen this key is recorded as off, once,
+ * and the owner turns it on when they want it.
+ *
+ * @return void
+ */
+function echothread_comments_maybe_upgrade() {
+	$saved = get_option( ECHOTHREAD_COMMENTS_OPTION, false );
+	if ( ! is_array( $saved ) || array_key_exists( 'counts', $saved ) ) {
+		// No settings at all is a fresh install (defaults apply); a key that is
+		// already there has been decided, either by this function or by the
+		// owner saving the settings form.
+		return;
+	}
+	$saved['counts'] = '0';
+	update_option( ECHOTHREAD_COMMENTS_OPTION, $saved );
+}
+add_action( 'plugins_loaded', 'echothread_comments_maybe_upgrade' );
+
+/**
  * Whether archive comment counts should be filled from EchoThread.
  *
  * @return bool
@@ -306,15 +334,17 @@ function echothread_comments_counts_enabled() {
  * what the theme would have shown. Filling it in is an enhancement, never a
  * prerequisite.
  *
- * @param int    $post_id  Post to count.
- * @param string $fallback Text to show until (or unless) the count arrives.
+ * @param int    $post_id          Post to count.
+ * @param string $fallback         Text to show until (or unless) the count arrives.
+ * @param bool   $fallback_is_html Whether $fallback is theme-generated markup that
+ *                                 must survive intact rather than plain text.
  * @return string Safe HTML.
  */
-function echothread_comments_count_html( $post_id, $fallback ) {
+function echothread_comments_count_html( $post_id, $fallback, $fallback_is_html = false ) {
 	return sprintf(
 		'<span class="echothread-comment-count" data-et-count="%1$s">%2$s</span>',
 		esc_attr( 'wp-' . (int) $post_id ),
-		esc_html( $fallback )
+		$fallback_is_html ? wp_kses_post( $fallback ) : esc_html( $fallback )
 	);
 }
 
@@ -340,7 +370,13 @@ function echothread_comments_count_text( $output ) {
 	if ( false !== strpos( (string) $output, 'data-et-count=' ) ) {
 		return $output;
 	}
-	return echothread_comments_count_html( $post_id, wp_strip_all_tags( (string) $output ) );
+	// Keep the theme's own markup rather than flattening it. Core themes put
+	// the post title inside <span class="screen-reader-text"> in this string;
+	// stripping the tags turned that hidden text visible on every archive —
+	// permanently so on a page whose count request never arrives. The promise
+	// this feature makes is that a failed count leaves the page exactly as the
+	// theme drew it, and that has to include how it looks, not just what it says.
+	return echothread_comments_count_html( $post_id, (string) $output, true );
 }
 add_filter( 'get_comments_number_text', 'echothread_comments_count_text', 10, 1 );
 add_filter( 'comments_number', 'echothread_comments_count_text', 10, 1 );

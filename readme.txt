@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,10 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 
 == Changelog ==
 
+= 1.3.1 =
+* Fixed: the archive comment count no longer replaces your theme's own text with a version that reveals hidden screen-reader markup (e.g. a post title meant only for assistive technology) when a count hasn't loaded yet or can't be reached.
+* Fixed: updating from an earlier version no longer turns on Archive comment counts by itself. It stays exactly as it was until you enable it under Settings → EchoThread Comments.
+
 = 1.3.0 =
 * Added: real comment counts on category, tag, author and home-page listings. WordPress stops updating its own counts once EchoThread takes over, so those teasers showed a number frozen at migration time — or zero. Turn on **Archive comment counts** in the settings screen. One request fills a whole page, and your theme's existing markup is left alone if it fails.
 * Added: the `[echothread-count]` shortcode, for placing a count yourself.
@@ -110,6 +114,9 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.3.1 =
+Fixes a display issue in 1.3.0's archive comment counts and makes sure the feature stays off until you turn it on. Recommended for everyone on 1.3.0.
 
 = 1.3.0 =
 Fixes the "0 Comments" your category and home pages have been showing since you moved off WordPress comments. Enable **Archive comment counts** under Settings → EchoThread Comments.

@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,7 +59,7 @@ Yes. The API key is a public, embeddable credential designed to live in page HTM
 
 = Will this slow down my site? =
 
-No. The widget is ~55 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
+No. The widget is under 60 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
 
 = Can I migrate my existing WordPress or Disqus comments? =
 
@@ -92,6 +92,9 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 
 == Changelog ==
 
+= 1.3.2 =
+* Fixed: the comments widget now works with WP Rocket's "Delay JavaScript Execution" setting. With it enabled, the comments area stayed empty and the discussion structured data was missing from the page, because WP Rocket postponed the widget script until a visitor clicked or scrolled. EchoThread now tells WP Rocket to leave its scripts alone automatically — no exclusion to add by hand. If you previously added cdn.echothread.io to WP Rocket's excluded files, it is safe to remove.
+
 = 1.3.1 =
 * Fixed: the archive comment count no longer replaces your theme's own text with a version that reveals hidden screen-reader markup (e.g. a post title meant only for assistive technology) when a count hasn't loaded yet or can't be reached.
 * Fixed: updating from an earlier version no longer turns on Archive comment counts by itself. It stays exactly as it was until you enable it under Settings → EchoThread Comments.
@@ -114,6 +117,9 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.3.2 =
+Compatibility fix for WP Rocket's "Delay JavaScript Execution": without it, comments and archive counts can disappear when that setting is on. Recommended if you use WP Rocket.
 
 = 1.3.1 =
 Fixes a display issue in 1.3.0's archive comment counts and makes sure the feature stays off until you turn it on. Recommended for everyone on 1.3.0.

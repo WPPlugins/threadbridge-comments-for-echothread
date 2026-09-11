@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.3.1
+ * Version:           1.3.2
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.1' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.2' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -170,6 +170,23 @@ function echothread_comments_enqueue() {
 add_action( 'wp_enqueue_scripts', 'echothread_comments_enqueue' );
 
 /**
+ * Mark our script tags with `data-echothread`.
+ *
+ * The marker is what the WP Rocket delay-JS exclusion below matches (and what
+ * any future optimizer can key on): it is host-independent, so it protects
+ * both the shared CDN and a customer's custom widget domain.
+ *
+ * @param string $tag The full script tag.
+ * @return string
+ */
+function echothread_comments_mark_tag( $tag ) {
+	if ( false !== strpos( $tag, 'data-echothread=' ) ) {
+		return $tag;
+	}
+	return str_replace( ' src=', ' data-echothread="1" src=', $tag );
+}
+
+/**
  * Add `async` for WordPress versions older than 6.3, where the enqueue
  * `strategy` arg is ignored. Newer cores handle it natively.
  *
@@ -181,12 +198,39 @@ function echothread_comments_async_tag( $tag, $handle ) {
 	if ( 'echothread-widget' !== $handle ) {
 		return $tag;
 	}
+	$tag = echothread_comments_mark_tag( $tag );
 	if ( false !== strpos( $tag, ' async' ) ) {
 		return $tag;
 	}
 	return str_replace( ' src=', ' async src=', $tag );
 }
 add_filter( 'script_loader_tag', 'echothread_comments_async_tag', 10, 2 );
+
+/**
+ * Keep the widget and count scripts out of WP Rocket's "Delay JavaScript
+ * Execution" (and the equivalent setting in WP Rocket 3.x).
+ *
+ * With Delay JS on, WP Rocket rewrites every non-excluded `<script>` to
+ * `type="rocketlazyloadscript"` and only restores it after a user
+ * interaction. A delayed EchoThread script means no thread, no comment
+ * counts, and no DiscussionForumPosting structured data on a page that
+ * otherwise looks fine — the failure a customer reported, worked around by
+ * adding cdn.echothread.io to WP Rocket's exclusion list by hand.
+ *
+ * WP Rocket matches each exclusion as a case-insensitive regex against the
+ * whole `<script>` tag, so the `data-echothread` marker is enough and
+ * survives both asset hosts and WP's own `?ver=` cache-buster. The filter is
+ * inert when WP Rocket is not installed.
+ *
+ * @param mixed $exclusions Patterns to exclude from delay JS.
+ * @return array<int,string>
+ */
+function echothread_comments_rocket_delay_exclusions( $exclusions ) {
+	$exclusions   = is_array( $exclusions ) ? $exclusions : array();
+	$exclusions[] = 'data-echothread';
+	return $exclusions;
+}
+add_filter( 'rocket_delay_js_exclusions', 'echothread_comments_rocket_delay_exclusions' );
 
 /**
  * Replace the theme's comments template when placement is "replace". This is
@@ -447,6 +491,7 @@ function echothread_comments_count_tag( $tag, $handle ) {
 	if ( 'echothread-count' !== $handle ) {
 		return $tag;
 	}
+	$tag      = echothread_comments_mark_tag( $tag );
 	$settings = echothread_comments_get_settings();
 	$attrs    = ' data-api-key="' . esc_attr( $settings['api_key'] ) . '"';
 	if ( false === strpos( $tag, ' async' ) ) {

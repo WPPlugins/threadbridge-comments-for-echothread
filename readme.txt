@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,8 @@ It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded 
 * **AI / ML spam filtering** — machine-learning moderation catches AI-generated comment spam that keyword filters miss.
 * **Real moderation controls** — a per-site restricted-word list, ban or trust individual commenters in one click, and auto-close discussions on older posts.
 * **Threaded replies & reactions** — a modern discussion UX, not a flat list.
+* **Speaks your readers' language** — the widget interface ships in English, Korean, Italian, Simplified Chinese, and Modern Greek. It follows each visitor's browser by default, or you can pin one language for everyone.
+* **Fits any theme** — match your light/dark mode or accent color, and switch the social sign-in buttons to compact icons for narrow layouts.
 * **Fast** — one async script, zero render-blocking, no jQuery.
 * **Free tier** — get started without a credit card.
 * **Disqus migration** — import your existing comments via WXR so no conversations are lost.
@@ -92,6 +94,11 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 
 == Changelog ==
 
+= 1.4.0 =
+* Added: a **Language** setting. The widget interface ships in English, Korean, Italian, Simplified Chinese and Modern Greek; by default each visitor sees it in their own browser language. Pick one language to show the same one to everyone. Comment text is never translated — only the widget's own labels and dates.
+* Added: a **Sign-in buttons** setting. Choose "Icons only" to render the social sign-in buttons as compact icon-only buttons for narrow layouts, instead of the full "Continue with ..." buttons.
+* Fixed: WP Rocket's "Minify JavaScript files" setting no longer breaks the widget or drops its discussion structured data. As with the delay-JavaScript fix in 1.3.2, the plugin now tells WP Rocket to leave EchoThread's scripts unminified automatically — no exclusion to add by hand. If you previously added cdn.echothread.io to WP Rocket's excluded files, it is safe to remove.
+
 = 1.3.2 =
 * Fixed: the comments widget now works with WP Rocket's "Delay JavaScript Execution" setting. With it enabled, the comments area stayed empty and the discussion structured data was missing from the page, because WP Rocket postponed the widget script until a visitor clicked or scrolled. EchoThread now tells WP Rocket to leave its scripts alone automatically — no exclusion to add by hand. If you previously added cdn.echothread.io to WP Rocket's excluded files, it is safe to remove.
 
@@ -117,6 +124,9 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Adds a widget language choice (English, Korean, Italian, Simplified Chinese, Modern Greek), an icon-only sign-in button option, and a fix so WP Rocket's JavaScript minification no longer hides the comments or their structured data. Recommended for WP Rocket users.
 
 = 1.3.2 =
 Compatibility fix for WP Rocket's "Delay JavaScript Execution": without it, comments and archive counts can disappear when that setting is on. Recommended if you use WP Rocket.

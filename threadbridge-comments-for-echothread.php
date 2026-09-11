@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.3.2
+ * Version:           1.4.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.3.2' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.4.0' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -42,13 +42,15 @@ define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
  */
 function echothread_comments_defaults() {
 	return array(
-		'shortname'    => '',
-		'api_key'      => '',
-		'theme'        => 'auto',  // auto | light | dark | #hex.
-		'accent_color' => '',      // Optional #hex.
-		'placement'    => 'replace', // replace | append | manual.
-		'enabled'      => '1',     // Master on/off.
-		'counts'       => '1',     // Fill archive comment counts from EchoThread.
+		'shortname'         => '',
+		'api_key'           => '',
+		'theme'             => 'auto',  // auto | light | dark | #hex.
+		'accent_color'      => '',      // Optional #hex.
+		'lang'              => 'auto',  // auto | en | ko | it | zh | el.
+		'auth_button_style' => 'labelled', // labelled | icons.
+		'placement'         => 'replace', // replace | append | manual.
+		'enabled'           => '1',     // Master on/off.
+		'counts'            => '1',     // Fill archive comment counts from EchoThread.
 	);
 }
 
@@ -135,6 +137,12 @@ function echothread_comments_container_html() {
 	}
 	if ( '' !== $settings['accent_color'] ) {
 		$attrs['data-accent-color'] = $settings['accent_color'];
+	}
+	if ( 'auto' !== $settings['lang'] && '' !== $settings['lang'] ) {
+		$attrs['data-lang'] = $settings['lang'];
+	}
+	if ( 'icons' === $settings['auth_button_style'] ) {
+		$attrs['data-auth-button-style'] = 'icons';
 	}
 
 	$html = '<div';
@@ -231,6 +239,39 @@ function echothread_comments_rocket_delay_exclusions( $exclusions ) {
 	return $exclusions;
 }
 add_filter( 'rocket_delay_js_exclusions', 'echothread_comments_rocket_delay_exclusions' );
+
+/**
+ * Keep the widget and count scripts out of WP Rocket's JavaScript
+ * minification (and combination) without the owner adding the host by hand.
+ *
+ * WP Rocket's JavaScript optimizer hosts the bundle it can see. Minifying a
+ * third-party script it did not write is a coin flip, and when it loses one
+ * the failure is invisible in the page: the widget never mounts, and because
+ * it also never runs, the DiscussionForumPosting JSON-LD is absent from the
+ * page. That is the customer report this filter answers.
+ *
+ * Unlike the delay-JS exclusion above, there is no `data-echothread` marker to
+ * match here. WP Rocket's minify/combine processors check an external script's
+ * URL against this list, so the exclusion has to be the asset host itself.
+ * `cdn.echothread.io` is derived from the enqueued source rather than typed
+ * twice, and the loaders pull their hashed bundles from the same host, so one
+ * entry covers `widget.js`, `count.js`, and every versioned file behind them.
+ *
+ * The filter is applied when WP Rocket builds its external-JS exclusion list
+ * (`rocket_minify_excluded_external_js`) and is inert without WP Rocket.
+ *
+ * @param mixed $excluded Patterns to exclude from minify/combine.
+ * @return array<int,string>
+ */
+function echothread_comments_rocket_minify_exclusions( $excluded ) {
+	$excluded   = is_array( $excluded ) ? $excluded : array();
+	$asset_host = wp_parse_url( ECHOTHREAD_COMMENTS_WIDGET_SRC, PHP_URL_HOST );
+	if ( ! empty( $asset_host ) ) {
+		$excluded[] = $asset_host;
+	}
+	return $excluded;
+}
+add_filter( 'rocket_minify_excluded_external_js', 'echothread_comments_rocket_minify_exclusions' );
 
 /**
  * Replace the theme's comments template when placement is "replace". This is
@@ -479,9 +520,9 @@ function echothread_comments_enqueue_counts() {
 add_action( 'wp_enqueue_scripts', 'echothread_comments_enqueue_counts' );
 
 /**
- * count.js reads the site API key off its own script tag, so the enqueued tag
- * needs the attribute (and `async` on cores older than 6.3, same as the
- * widget).
+ * The count script reads the site API key off its own script tag, so the
+ * enqueued tag needs the attribute (and `async` on cores older than 6.3, same
+ * as the widget).
  *
  * @param string $tag    The full script tag.
  * @param string $handle The script handle.
@@ -566,6 +607,12 @@ function echothread_comments_sanitize( $input ) {
 	} else {
 		$out['accent_color'] = '';
 	}
+	if ( isset( $input['lang'] ) ) {
+		$out['lang'] = echothread_comments_sanitize_lang( $input['lang'] );
+	}
+	if ( isset( $input['auth_button_style'] ) && 'icons' === $input['auth_button_style'] ) {
+		$out['auth_button_style'] = 'icons';
+	}
 	if ( isset( $input['placement'] ) && in_array( $input['placement'], array( 'replace', 'append', 'manual' ), true ) ) {
 		$out['placement'] = $input['placement'];
 	}
@@ -588,6 +635,20 @@ function echothread_comments_sanitize_theme( $theme ) {
 	}
 	$hex = sanitize_hex_color( $theme );
 	return $hex ? $hex : 'auto';
+}
+
+/**
+ * Language must be the plugin's "auto" sentinel or one of the locales the
+ * widget actually ships. Anything else falls back to auto, which is also what
+ * an omitted attribute means, so a bad value can never pin readers to a
+ * language the widget cannot render.
+ *
+ * @param string $lang Raw value.
+ * @return string
+ */
+function echothread_comments_sanitize_lang( $lang ) {
+	$lang = is_string( $lang ) ? trim( $lang ) : 'auto';
+	return in_array( $lang, array( 'auto', 'en', 'ko', 'it', 'zh', 'el' ), true ) ? $lang : 'auto';
 }
 
 /**
@@ -683,6 +744,30 @@ function echothread_comments_settings_page() {
 					<td>
 						<input id="et-theme" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[theme]" value="<?php echo esc_attr( $settings['theme'] ); ?>" />
 						<p class="description"><?php echo esc_html__( 'auto (follow the visitor\'s OS), light, dark, or a hex background color like #FAF7F2.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-lang"><?php echo esc_html__( 'Language', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<select id="et-lang" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[lang]">
+							<option value="auto" <?php selected( 'auto', $settings['lang'] ); ?>><?php echo esc_html__( 'Auto — match each visitor\'s browser', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="en" <?php selected( 'en', $settings['lang'] ); ?>><?php echo esc_html__( 'English', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="ko" <?php selected( 'ko', $settings['lang'] ); ?>><?php echo esc_html__( 'Korean (한국어)', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="it" <?php selected( 'it', $settings['lang'] ); ?>><?php echo esc_html__( 'Italian (Italiano)', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="zh" <?php selected( 'zh', $settings['lang'] ); ?>><?php echo esc_html__( 'Simplified Chinese (简体中文)', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="el" <?php selected( 'el', $settings['lang'] ); ?>><?php echo esc_html__( 'Modern Greek (Ελληνικά)', 'threadbridge-comments-for-echothread' ); ?></option>
+						</select>
+						<p class="description"><?php echo esc_html__( 'The widget interface language. "Auto" follows each visitor\'s browser; pick one to show the same language to everyone. Comment text is never translated.', 'threadbridge-comments-for-echothread' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="et-auth-button-style"><?php echo esc_html__( 'Sign-in buttons', 'threadbridge-comments-for-echothread' ); ?></label></th>
+					<td>
+						<select id="et-auth-button-style" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[auth_button_style]">
+							<option value="labelled" <?php selected( 'labelled', $settings['auth_button_style'] ); ?>><?php echo esc_html__( 'Text labels (default)', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="icons" <?php selected( 'icons', $settings['auth_button_style'] ); ?>><?php echo esc_html__( 'Icons only', 'threadbridge-comments-for-echothread' ); ?></option>
+						</select>
+						<p class="description"><?php echo esc_html__( 'Choose "Icons only" when a narrow column makes "Continue with ..." buttons feel cramped. The icons keep accessible labels for screen readers.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>

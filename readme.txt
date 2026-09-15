@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,8 @@ Turn on **Archive comment counts** in **Settings → EchoThread Comments** and t
 
 Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` for a specific post. Add `text="Join the discussion"` to choose what shows until the count arrives.
 
+The count follows your **Language** setting (or, on Auto, each visitor's browser), so it says "4 σχόλια" on a Greek site rather than "4 Comments". It also stays readable on dark themes: if the colour it would inherit against your background is unreadable, EchoThread repaints it with a readable one. Any colour you set yourself is never touched.
+
 == Screenshots ==
 
 1. The whole setup: paste your shortname and API key, choose where comments go, save. No code, no database tables.
@@ -93,6 +95,10 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 4. The same thread on a phone — the widget is responsive out of the box and inherits your theme's light or dark mode.
 
 == Changelog ==
+
+= 1.4.1 =
+* Fixed: comment counts now follow the **Language** setting. The count shown by `[echothread-count]` (and the archive counts) was always English — a Greek or Korean site saw "4 Comments" next to its own translated labels. With Auto it follows each visitor's browser, exactly like the widget.
+* Fixed: a count placed in a dark theme's post-meta area no longer renders black-on-black. If the colour a count would inherit is unreadable against the background behind it, EchoThread repaints it with a readable one; a colour set by you or your theme is left alone.
 
 = 1.4.0 =
 * Added: a **Language** setting. The widget interface ships in English, Korean, Italian, Simplified Chinese and Modern Greek; by default each visitor sees it in their own browser language. Pick one language to show the same one to everyone. Comment text is never translated — only the widget's own labels and dates.
@@ -124,6 +130,9 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+Fixes comment counts that were always in English regardless of your Language setting, and counts that were invisible on dark themes. Recommended for everyone, and for Greek, Italian, Korean or Chinese sites in particular.
 
 = 1.4.0 =
 Adds a widget language choice (English, Korean, Italian, Simplified Chinese, Modern Greek), an icon-only sign-in button option, and a fix so WP Rocket's JavaScript minification no longer hides the comments or their structured data. Recommended for WP Rocket users.

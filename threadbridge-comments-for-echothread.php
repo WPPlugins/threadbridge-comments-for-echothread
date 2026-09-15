@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.4.0
+ * Version:           1.4.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.4.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.4.1' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -520,9 +520,15 @@ function echothread_comments_enqueue_counts() {
 add_action( 'wp_enqueue_scripts', 'echothread_comments_enqueue_counts' );
 
 /**
- * The count script reads the site API key off its own script tag, so the
- * enqueued tag needs the attribute (and `async` on cores older than 6.3, same
- * as the widget).
+ * The count script reads the site API key and language off its own script tag,
+ * so the enqueued tag needs them (and `async` on cores older than 6.3, same as
+ * the widget).
+ *
+ * The language rides along for the same reason it does on the widget: the
+ * count label ("4 Comments") is text on the publisher's page and must follow
+ * the Language setting, not default to English on a Greek site. count.js
+ * resolves it from this attribute; "auto" is left off so it follows the
+ * visitor's browser, exactly like the widget.
  *
  * @param string $tag    The full script tag.
  * @param string $handle The script handle.
@@ -535,6 +541,9 @@ function echothread_comments_count_tag( $tag, $handle ) {
 	$tag      = echothread_comments_mark_tag( $tag );
 	$settings = echothread_comments_get_settings();
 	$attrs    = ' data-api-key="' . esc_attr( $settings['api_key'] ) . '"';
+	if ( 'auto' !== $settings['lang'] && '' !== $settings['lang'] ) {
+		$attrs .= ' data-lang="' . esc_attr( $settings['lang'] ) . '"';
+	}
 	if ( false === strpos( $tag, ' async' ) ) {
 		$attrs .= ' async';
 	}

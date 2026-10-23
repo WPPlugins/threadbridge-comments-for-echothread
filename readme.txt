@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.1
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ A fast, privacy-first Disqus alternative for WordPress: threaded comments, react
 
 **EchoThread** is a lightweight, privacy-first comment system — a modern [Disqus alternative](https://echothread.io) that doesn't sell your readers' data or inject ads. This plugin drops EchoThread into any WordPress theme with no code: enter your site key, choose where comments appear, and you're live.
 
-It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded async from a CDN). All storage, rendering, moderation, and spam filtering happen in the hosted service, so the plugin adds **no tracking, no database tables, and no page-weight beyond the widget script**.
+It's a thin wrapper around the hosted EchoThread widget (under 65 KB gzipped, loaded async from a CDN). All storage, rendering, moderation, and spam filtering happen in the hosted service, so the plugin adds **no tracking, no database tables, and no page-weight beyond the widget script**.
 
 = Why EchoThread =
 
@@ -28,6 +28,8 @@ It's a thin wrapper around the hosted EchoThread widget (~55 KB gzipped, loaded 
 * **Free tier** — get started without a credit card.
 * **Disqus migration** — import your existing comments via WXR so no conversations are lost.
 * **Real counts on your archives** — category, tag and home-page teasers show the live EchoThread count instead of the stale WordPress number a migration leaves behind.
+* **Recent comments and popular threads in your sidebar** — the widgets Disqus retired, back as a classic widget and the `[echothread_recent]` and `[echothread_popular]` shortcodes (EchoThread Starter plan and above).
+* **Share buttons and a page like** — every thread gets X, Facebook, email and copy-link buttons and a heart, with no third-party scripts.
 
 = How it works =
 
@@ -40,7 +42,7 @@ That's it. Comments render on your posts immediately.
 
 = Privacy =
 
-This plugin loads `https://cdn.echothread.io/widget.js` on singular posts/pages where comments are enabled. The widget communicates with the EchoThread API to load and post comments. The plugin itself sets no cookies and collects no personal data. See the [EchoThread privacy policy](https://echothread.io/privacy) for how the hosted service handles comment data.
+This plugin loads `https://cdn.echothread.io/widget.js` on singular posts/pages where comments are enabled, and `https://cdn.echothread.io/recent.js` on pages that show a recent comments or popular threads list. The widget communicates with the EchoThread API to load and post comments. The plugin itself sets no cookies and collects no personal data. See the [EchoThread privacy policy](https://echothread.io/privacy) for how the hosted service handles comment data.
 
 == Installation ==
 
@@ -61,7 +63,7 @@ Yes. The API key is a public, embeddable credential designed to live in page HTM
 
 = Will this slow down my site? =
 
-No. The widget is under 60 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
+No. The widget is under 65 KB gzipped, loads asynchronously from a CDN, and never blocks page rendering. The plugin adds no other assets.
 
 = Can I migrate my existing WordPress or Disqus comments? =
 
@@ -87,6 +89,8 @@ Yes — `[echothread-count]` inside the loop, or `[echothread-count id="123"]` f
 
 The count follows your **Language** setting (or, on Auto, each visitor's browser), so it says "4 σχόλια" on a Greek site rather than "4 Comments". It also stays readable on dark themes: if the colour it would inherit against your background is unreadable, EchoThread repaints it with a readable one. Any colour you set yourself is never touched.
 
+Counts shown on links take the reader to the discussion: clicking one opens the post with the thread in view instead of at the top of the page. If your theme wraps its comment count in a link — even an old `#comments` one — that link now opens the thread directly, while a link that already aims somewhere specific is left alone.
+
 == Screenshots ==
 
 1. The whole setup: paste your shortname and API key, choose where comments go, save. No code, no database tables.
@@ -95,6 +99,12 @@ The count follows your **Language** setting (or, on Auto, each visitor's browser
 4. The same thread on a phone — the widget is responsive out of the box and inherits your theme's light or dark mode.
 
 == Changelog ==
+
+= 1.5.0 =
+* Added: **EchoThread: Recent comments / Popular threads**, a widget for Appearance → Widgets. Show your newest comments (with avatars, a short excerpt, the post and how long ago) or your busiest threads over the last 1 to 30 days, up to 10 items. It takes your theme's fonts and link colours.
+* Added: the `[echothread_recent limit="5"]` and `[echothread_popular days="7"]` shortcodes, for a post, a page or a Shortcode block. Add `avatars="false"` to hide avatars, and `text="..."` for what shows if there is nothing to list yet.
+* Fixed: deleting the plugin now also removes the sidebar widget's saved settings, and the uninstall routine no longer defines unprefixed globals.
+* The lists need the EchoThread Starter plan or above. On other plans the widget shows its fallback text to readers, never a broken box, and the EchoThread dashboard explains why.
 
 = 1.4.1 =
 * Fixed: comment counts now follow the **Language** setting. The count shown by `[echothread-count]` (and the archive counts) was always English — a Greek or Korean site saw "4 Comments" next to its own translated labels. With Auto it follows each visitor's browser, exactly like the widget.
@@ -130,6 +140,9 @@ The count follows your **Language** setting (or, on Auto, each visitor's browser
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Adds a recent comments / popular threads widget and shortcodes, the replacement for Disqus's retired sidebar widgets.
 
 = 1.4.1 =
 Fixes comment counts that were always in English regardless of your Language setting, and counts that were invisible on dark themes. Recommended for everyone, and for Greek, Italian, Korean or Chinese sites in particular.

@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.4.1
+ * Version:           1.5.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,10 +27,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.4.1' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.0' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
+define( 'ECHOTHREAD_COMMENTS_RECENT_SRC', 'https://cdn.echothread.io/recent.js' );
 define( 'ECHOTHREAD_COMMENTS_FILE', __FILE__ );
 
 /**
@@ -550,6 +551,291 @@ function echothread_comments_count_tag( $tag, $handle ) {
 	return str_replace( ' src=', $attrs . ' src=', $tag );
 }
 add_filter( 'script_loader_tag', 'echothread_comments_count_tag', 10, 2 );
+
+// -------------------------------------------------------------------------
+// Sidebar lists: recent comments and popular threads.
+//
+// The lists recent.js draws anywhere on a site — Disqus's retired "Recent
+// Comments" and "Popular Threads" widgets, hosted. This plugin only prints the
+// placeholder and loads the script; the list itself, its data and its plan
+// check (Starter and above) are EchoThread's. A placeholder the script cannot
+// fill keeps its fallback text, so a site without the feature never shows a
+// broken box. See embed/src/recent.js.
+// -------------------------------------------------------------------------
+
+/**
+ * Whether the lists can render: they need only the API key.
+ *
+ * @return bool
+ */
+function echothread_comments_lists_ready() {
+	$settings = echothread_comments_get_settings();
+	return '' !== $settings['api_key'];
+}
+
+/**
+ * The placeholder for one list, and recent.js enqueued to fill it.
+ *
+ * With no API key, visitors get nothing and administrators get a one-line
+ * pointer to the settings screen, so an unconfigured widget is never a silent
+ * empty box for the one person who can fix it.
+ *
+ * @param string               $mode 'recent' or 'popular'.
+ * @param array<string,string> $opts limit, days, avatars ('1'/'0') and text.
+ * @return string Safe HTML.
+ */
+function echothread_comments_list_html( $mode, $opts ) {
+	if ( ! echothread_comments_lists_ready() ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			return '<p class="echothread-list-notice">' . sprintf(
+				wp_kses(
+					/* translators: %s: link to the plugin settings screen. */
+					__( 'EchoThread: <a href="%s">connect your site</a> to show this list. Only administrators see this note.', 'threadbridge-comments-for-echothread' ),
+					array( 'a' => array( 'href' => array() ) )
+				),
+				esc_url( admin_url( 'options-general.php?page=threadbridge-comments-for-echothread' ) )
+			) . '</p>';
+		}
+		return '';
+	}
+	$mode  = 'popular' === $mode ? 'popular' : 'recent';
+	$html  = '<div data-et-' . $mode;
+	$limit = isset( $opts['limit'] ) ? absint( $opts['limit'] ) : 0;
+	if ( $limit > 0 ) {
+		$html .= ' data-et-limit="' . esc_attr( min( 10, $limit ) ) . '"';
+	}
+	if ( 'popular' === $mode ) {
+		$days = isset( $opts['days'] ) ? absint( $opts['days'] ) : 0;
+		if ( $days > 0 ) {
+			$html .= ' data-et-days="' . esc_attr( min( 30, $days ) ) . '"';
+		}
+	} elseif ( isset( $opts['avatars'] ) && '0' === (string) $opts['avatars'] ) {
+		$html .= ' data-et-avatars="false"';
+	}
+	$text  = isset( $opts['text'] ) ? (string) $opts['text'] : '';
+	$html .= '>' . esc_html( $text ) . '</div>';
+
+	wp_enqueue_script(
+		'echothread-recent',
+		ECHOTHREAD_COMMENTS_RECENT_SRC,
+		array(),
+		ECHOTHREAD_COMMENTS_VERSION,
+		array(
+			'strategy'  => 'async',
+			'in_footer' => true,
+		)
+	);
+	return $html;
+}
+
+/**
+ * Normalise a shortcode's yes/no attribute to '1' or '0'.
+ *
+ * @param string $value Attribute value.
+ * @return string
+ */
+function echothread_comments_flag( $value ) {
+	return in_array( strtolower( trim( (string) $value ) ), array( '0', 'false', 'no', 'off' ), true ) ? '0' : '1';
+}
+
+/**
+ * [echothread_recent limit="5" avatars="true" text="No comments yet"]
+ *
+ * @param array<string,string>|string $atts Shortcode attributes.
+ * @return string
+ */
+function echothread_comments_recent_shortcode( $atts ) {
+	$atts = shortcode_atts(
+		array(
+			'limit'   => '5',
+			'avatars' => 'true',
+			'text'    => '',
+		),
+		$atts,
+		'echothread_recent'
+	);
+	$atts['avatars'] = echothread_comments_flag( $atts['avatars'] );
+	return echothread_comments_list_html( 'recent', $atts );
+}
+add_shortcode( 'echothread_recent', 'echothread_comments_recent_shortcode' );
+
+/**
+ * [echothread_popular limit="5" days="7" text=""]
+ *
+ * @param array<string,string>|string $atts Shortcode attributes.
+ * @return string
+ */
+function echothread_comments_popular_shortcode( $atts ) {
+	$atts = shortcode_atts(
+		array(
+			'limit' => '5',
+			'days'  => '7',
+			'text'  => '',
+		),
+		$atts,
+		'echothread_popular'
+	);
+	return echothread_comments_list_html( 'popular', $atts );
+}
+add_shortcode( 'echothread_popular', 'echothread_comments_popular_shortcode' );
+
+/**
+ * recent.js reads the API key and language off its own script tag, like
+ * count.js (see echothread_comments_count_tag).
+ *
+ * @param string $tag    The full script tag.
+ * @param string $handle The script handle.
+ * @return string
+ */
+function echothread_comments_recent_tag( $tag, $handle ) {
+	if ( 'echothread-recent' !== $handle ) {
+		return $tag;
+	}
+	$tag      = echothread_comments_mark_tag( $tag );
+	$settings = echothread_comments_get_settings();
+	$attrs    = ' data-api-key="' . esc_attr( $settings['api_key'] ) . '"';
+	if ( 'auto' !== $settings['lang'] && '' !== $settings['lang'] ) {
+		$attrs .= ' data-lang="' . esc_attr( $settings['lang'] ) . '"';
+	}
+	if ( false === strpos( $tag, ' async' ) ) {
+		$attrs .= ' async';
+	}
+	return str_replace( ' src=', $attrs . ' src=', $tag );
+}
+add_filter( 'script_loader_tag', 'echothread_comments_recent_tag', 10, 2 );
+
+/**
+ * The classic widget: Appearance → Widgets → "EchoThread: Recent comments /
+ * Popular threads". Block-based widget screens list it under Legacy Widget.
+ */
+class EchoThread_Comments_Sidebar_Widget extends WP_Widget {
+
+	/**
+	 * Register the widget's name and description.
+	 */
+	public function __construct() {
+		parent::__construct(
+			'echothread_sidebar',
+			__( 'EchoThread: Recent comments / Popular threads', 'threadbridge-comments-for-echothread' ),
+			array(
+				'description'                 => __( 'Your newest comments, or your busiest discussions, from EchoThread. Starter plan and above.', 'threadbridge-comments-for-echothread' ),
+				'customize_selective_refresh' => true,
+			)
+		);
+	}
+
+	/**
+	 * The widget's saved settings over its defaults.
+	 *
+	 * @param array<string,mixed> $instance Saved settings.
+	 * @return array<string,string>
+	 */
+	private function settings( $instance ) {
+		return wp_parse_args(
+			(array) $instance,
+			array(
+				'title'   => __( 'Recent comments', 'threadbridge-comments-for-echothread' ),
+				'mode'    => 'recent',
+				'limit'   => '5',
+				'days'    => '7',
+				'avatars' => '1',
+				'text'    => '',
+			)
+		);
+	}
+
+	/**
+	 * Front end.
+	 *
+	 * @param array<string,string> $args     Theme wrapper markup.
+	 * @param array<string,mixed>  $instance Saved settings.
+	 * @return void
+	 */
+	public function widget( $args, $instance ) {
+		$s    = $this->settings( $instance );
+		$list = echothread_comments_list_html( $s['mode'], $s );
+		if ( '' === $list ) {
+			return;
+		}
+		echo $args['before_widget']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme markup.
+		$title = apply_filters( 'widget_title', $s['title'], $instance, $this->id_base );
+		if ( '' !== $title ) {
+			echo $args['before_title'] . esc_html( $title ) . $args['after_title']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme markup.
+		}
+		echo $list; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by echothread_comments_list_html().
+		echo $args['after_widget']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- theme markup.
+	}
+
+	/**
+	 * Admin form.
+	 *
+	 * @param array<string,mixed> $instance Saved settings.
+	 * @return string
+	 */
+	public function form( $instance ) {
+		$s = $this->settings( $instance );
+		?>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>"><?php esc_html_e( 'Title', 'threadbridge-comments-for-echothread' ); ?></label>
+			<input class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'title' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'title' ) ); ?>" type="text" value="<?php echo esc_attr( $s['title'] ); ?>" />
+		</p>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'mode' ) ); ?>"><?php esc_html_e( 'Show', 'threadbridge-comments-for-echothread' ); ?></label>
+			<select class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'mode' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'mode' ) ); ?>">
+				<option value="recent" <?php selected( $s['mode'], 'recent' ); ?>><?php esc_html_e( 'Recent comments', 'threadbridge-comments-for-echothread' ); ?></option>
+				<option value="popular" <?php selected( $s['mode'], 'popular' ); ?>><?php esc_html_e( 'Popular threads', 'threadbridge-comments-for-echothread' ); ?></option>
+			</select>
+		</p>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'limit' ) ); ?>"><?php esc_html_e( 'How many (1 to 10)', 'threadbridge-comments-for-echothread' ); ?></label>
+			<input class="tiny-text" id="<?php echo esc_attr( $this->get_field_id( 'limit' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'limit' ) ); ?>" type="number" min="1" max="10" step="1" value="<?php echo esc_attr( $s['limit'] ); ?>" />
+		</p>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'days' ) ); ?>"><?php esc_html_e( 'Popular threads: busiest over the last (days, 1 to 30)', 'threadbridge-comments-for-echothread' ); ?></label>
+			<input class="tiny-text" id="<?php echo esc_attr( $this->get_field_id( 'days' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'days' ) ); ?>" type="number" min="1" max="30" step="1" value="<?php echo esc_attr( $s['days'] ); ?>" />
+		</p>
+		<p>
+			<input class="checkbox" id="<?php echo esc_attr( $this->get_field_id( 'avatars' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'avatars' ) ); ?>" type="checkbox" value="1" <?php checked( $s['avatars'], '1' ); ?> />
+			<label for="<?php echo esc_attr( $this->get_field_id( 'avatars' ) ); ?>"><?php esc_html_e( 'Recent comments: show avatars', 'threadbridge-comments-for-echothread' ); ?></label>
+		</p>
+		<p>
+			<label for="<?php echo esc_attr( $this->get_field_id( 'text' ) ); ?>"><?php esc_html_e( 'Text shown until the list loads, or if there is nothing to list', 'threadbridge-comments-for-echothread' ); ?></label>
+			<input class="widefat" id="<?php echo esc_attr( $this->get_field_id( 'text' ) ); ?>" name="<?php echo esc_attr( $this->get_field_name( 'text' ) ); ?>" type="text" value="<?php echo esc_attr( $s['text'] ); ?>" placeholder="<?php esc_attr_e( 'No comments yet', 'threadbridge-comments-for-echothread' ); ?>" />
+		</p>
+		<?php
+		return '';
+	}
+
+	/**
+	 * Sanitize on save.
+	 *
+	 * @param array<string,mixed> $new_instance Submitted settings.
+	 * @param array<string,mixed> $old_instance Previous settings.
+	 * @return array<string,string>
+	 */
+	public function update( $new_instance, $old_instance ) {
+		$limit = absint( isset( $new_instance['limit'] ) ? $new_instance['limit'] : 5 );
+		$days  = absint( isset( $new_instance['days'] ) ? $new_instance['days'] : 7 );
+		return array(
+			'title'   => sanitize_text_field( isset( $new_instance['title'] ) ? $new_instance['title'] : '' ),
+			'mode'    => isset( $new_instance['mode'] ) && 'popular' === $new_instance['mode'] ? 'popular' : 'recent',
+			'limit'   => (string) max( 1, min( 10, $limit ? $limit : 5 ) ),
+			'days'    => (string) max( 1, min( 30, $days ? $days : 7 ) ),
+			'avatars' => empty( $new_instance['avatars'] ) ? '0' : '1',
+			'text'    => sanitize_text_field( isset( $new_instance['text'] ) ? $new_instance['text'] : '' ),
+		);
+	}
+}
+
+/**
+ * Register the widget.
+ *
+ * @return void
+ */
+function echothread_comments_register_widgets() {
+	register_widget( 'EchoThread_Comments_Sidebar_Widget' );
+}
+add_action( 'widgets_init', 'echothread_comments_register_widgets' );
 
 // -------------------------------------------------------------------------
 // Admin: settings page.

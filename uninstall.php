@@ -1,8 +1,9 @@
 <?php
 /**
  * Uninstall cleanup. Runs when the user deletes the plugin from the Plugins
- * screen. Removes the single options row the plugin creates — nothing else is
- * persisted (no custom tables, no post meta, no tracking).
+ * screen. Removes the options rows the plugin creates — its settings and the
+ * saved settings of its sidebar widget — and nothing else is persisted (no
+ * custom tables, no post meta, no tracking).
  *
  * @package ThreadBridge\Comments
  */
@@ -11,14 +12,23 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-delete_option( 'echothread_comments_settings' );
+/**
+ * Delete every option the plugin owns on the current site.
+ *
+ * @return void
+ */
+function echothread_comments_uninstall_site() {
+	delete_option( 'echothread_comments_settings' );
+	delete_option( 'widget_echothread_sidebar' );
+}
 
-// Multisite: clear the option on every site too.
+echothread_comments_uninstall_site();
+
+// Multisite: clear the options on every site too.
 if ( is_multisite() ) {
-	$site_ids = get_sites( array( 'fields' => 'ids' ) );
-	foreach ( $site_ids as $site_id ) {
-		switch_to_blog( $site_id );
-		delete_option( 'echothread_comments_settings' );
+	foreach ( get_sites( array( 'fields' => 'ids' ) ) as $echothread_comments_site_id ) {
+		switch_to_blog( $echothread_comments_site_id );
+		echothread_comments_uninstall_site();
 		restore_current_blog();
 	}
 }

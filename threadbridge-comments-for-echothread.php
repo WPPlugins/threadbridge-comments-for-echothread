@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.5.0
+ * Version:           1.5.1
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.0' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.1' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -87,7 +87,9 @@ function echothread_comments_is_configured( $settings = null ) {
 /**
  * Decide whether the widget should render on the current request.
  *
- * Singular posts/pages only, comments open, plugin enabled and configured.
+ * Singular posts/pages only, and only when the plugin is enabled and
+ * configured. A post's own comments-closed setting is passed to the widget
+ * (see echothread_comments_container_html) rather than hiding the archive.
  *
  * @return bool
  */
@@ -102,13 +104,12 @@ function echothread_comments_should_render() {
 	if ( ! is_singular() ) {
 		return false;
 	}
-	// Respect the post's own "comments closed" state, like core does.
-	if ( ! comments_open() && ! post_password_required() ) {
-		// EchoThread can still host the thread, but honoring WP intent is the
-		// least-surprising default. Owners who want comments everywhere can
-		// simply keep them open.
-		return false;
-	}
+	// Respect the post's own "comments closed" state, but only for NEW
+	// comments. Hiding the widget outright also hid every already-imported
+	// comment on an old post — the archive looked empty exactly where a reader
+	// most expects to browse it. Render the widget and pass the host's state
+	// through (data-comments-open); the widget shows the discussion read-only
+	// with its "comments are closed" notice and no composer.
 	return true;
 }
 
@@ -132,6 +133,14 @@ function echothread_comments_container_html() {
 		'data-page-url'   => get_permalink( $post_id ),
 		'data-page-title' => get_the_title( $post_id ),
 	);
+
+	// A closed post stops new comments but keeps its archive. The widget
+	// renders the discussion read-only and replaces the composer with its
+	// "comments are closed" notice; without this attribute it would offer a
+	// composer WordPress has already closed.
+	if ( ! comments_open( $post_id ) ) {
+		$attrs['data-comments-open'] = 'false';
+	}
 
 	if ( 'auto' !== $settings['theme'] && '' !== $settings['theme'] ) {
 		$attrs['data-theme'] = $settings['theme'];

@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -100,6 +100,10 @@ Counts shown on links take the reader to the discussion: clicking one opens the 
 
 == Changelog ==
 
+= 1.5.1 =
+* Fixed: a post whose WordPress comments are closed no longer hides the whole comment area. The discussion already on the post — including an imported archive — stays readable, and the composer is replaced with the usual "comments are closed" notice. Only new comments are stopped, matching what closing comments actually means.
+* Fixed: archived discussions on old posts now stay visible even when your site automatically closes comments after a number of days.
+
 = 1.5.0 =
 * Added: **EchoThread: Recent comments / Popular threads**, a widget for Appearance → Widgets. Show your newest comments (with avatars, a short excerpt, the post and how long ago) or your busiest threads over the last 1 to 30 days, up to 10 items. It takes your theme's fonts and link colours.
 * Added: the `[echothread_recent limit="5"]` and `[echothread_popular days="7"]` shortcodes, for a post, a page or a Shortcode block. Add `avatars="false"` to hide avatars, and `text="..."` for what shows if there is nothing to list yet.
@@ -140,6 +144,9 @@ Counts shown on links take the reader to the discussion: clicking one opens the 
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.5.1 =
+Keeps archived comments visible on posts where WordPress comments are closed.
 
 = 1.5.0 =
 Adds a recent comments / popular threads widget and shortcodes, the replacement for Disqus's retired sidebar widgets.

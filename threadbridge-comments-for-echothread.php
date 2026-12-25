@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
- * Description:       Replace WordPress or Disqus comments with EchoThread — fast, privacy-first comments with threaded replies, reactions, and ML spam filtering. No tracking, no ads.
- * Version:           1.5.2
+ * Description:       Replace WordPress or Disqus comments with EchoThread: threaded replies, emoji reactions and spam filtering. No ads and no third-party trackers.
+ * Version:           1.5.3
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -16,8 +16,8 @@
  * widget (https://cdn.echothread.io/widget.js). All comment storage,
  * rendering, moderation, and spam filtering happen in the hosted service —
  * this plugin only outputs the widget container with the site's credentials
- * and theming, and (optionally) takes over the native comments area. It adds
- * no tracking and stores no personal data of its own.
+ * and theming, and (optionally) takes over the native comments area. It sets
+ * no cookies and stores no personal data of its own.
  *
  * @package ThreadBridge\Comments
  */
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.2' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.3' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -979,7 +979,7 @@ function echothread_comments_settings_page() {
 					printf(
 						wp_kses(
 							/* translators: %s: link to the EchoThread dashboard. */
-							__( 'Enter your site <strong>shortname</strong> and <strong>API key</strong> to go live. Find them in your <a href="%s" target="_blank" rel="noopener">EchoThread dashboard</a> — both are safe to expose in public page HTML.', 'threadbridge-comments-for-echothread' ),
+							__( 'Comments will appear once you enter your site\'s <strong>shortname</strong> and <strong>API key</strong>. Both are in your <a href="%s" target="_blank" rel="noopener">EchoThread dashboard</a>.', 'threadbridge-comments-for-echothread' ),
 							array(
 								'strong' => array(),
 								'a'      => array(
@@ -1013,23 +1013,23 @@ function echothread_comments_settings_page() {
 					<td>
 						<label>
 							<input type="checkbox" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[counts]" value="1" <?php checked( '1', $settings['counts'] ); ?> />
-							<?php echo esc_html__( 'Show real comment counts on category, archive and home pages', 'threadbridge-comments-for-echothread' ); ?>
+							<?php echo esc_html__( 'Show EchoThread comment counts on category, archive and home pages', 'threadbridge-comments-for-echothread' ); ?>
 						</label>
-						<p class="description"><?php echo esc_html__( 'WordPress stops updating its own comment counts once EchoThread takes over, so teasers show a stale number (or zero). With this on, those counts come from EchoThread instead — one request per page, whatever your theme already prints stays put if it fails. Use [echothread-count] to place one yourself.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'WordPress\'s own counts stop changing once EchoThread hosts your comments. Leave this ticked to show the current number. If EchoThread can\'t be reached, readers see the number your theme printed. The [echothread-count] shortcode also needs this ticked.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="et-shortname"><?php echo esc_html__( 'Site shortname', 'threadbridge-comments-for-echothread' ); ?></label></th>
 					<td>
 						<input id="et-shortname" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[shortname]" value="<?php echo esc_attr( $settings['shortname'] ); ?>" autocomplete="off" />
-						<p class="description"><?php echo esc_html__( 'The short nickname for your site (e.g. "my-blog"), from your EchoThread dashboard.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'The short name EchoThread uses for your site, such as "my-blog". Copy it from your EchoThread dashboard.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="et-api-key"><?php echo esc_html__( 'API key', 'threadbridge-comments-for-echothread' ); ?></label></th>
 					<td>
 						<input id="et-api-key" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[api_key]" value="<?php echo esc_attr( $settings['api_key'] ); ?>" autocomplete="off" />
-						<p class="description"><?php echo esc_html__( 'Public key that lets visitors load and post comments on this site. It is embedded in public page HTML by design and cannot change your account.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'Copy this from your EchoThread dashboard. The key is public, and anyone can see it in your page\'s HTML. It lets visitors load and post comments, and it can\'t open or change your account.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -1038,30 +1038,30 @@ function echothread_comments_settings_page() {
 						<select id="et-placement" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[placement]">
 							<option value="replace" <?php selected( 'replace', $settings['placement'] ); ?>><?php echo esc_html__( 'Replace the theme comments (recommended)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="append" <?php selected( 'append', $settings['placement'] ); ?>><?php echo esc_html__( 'Append below the post content', 'threadbridge-comments-for-echothread' ); ?></option>
-							<option value="manual" <?php selected( 'manual', $settings['placement'] ); ?>><?php echo esc_html__( 'Manual — use the [echothread] shortcode', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="manual" <?php selected( 'manual', $settings['placement'] ); ?>><?php echo esc_html__( 'Manual (use the [echothread] shortcode)', 'threadbridge-comments-for-echothread' ); ?></option>
 						</select>
-						<p class="description"><?php echo esc_html__( 'How EchoThread takes over comments. "Replace" swaps the theme\'s comment area; "Manual" lets you drop [echothread] wherever you like.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( '"Replace" puts EchoThread where your theme shows its comments. "Append" adds it at the end of the post. With "Manual", it appears only where you add the [echothread] shortcode.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="et-theme"><?php echo esc_html__( 'Theme', 'threadbridge-comments-for-echothread' ); ?></label></th>
 					<td>
 						<input id="et-theme" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[theme]" value="<?php echo esc_attr( $settings['theme'] ); ?>" />
-						<p class="description"><?php echo esc_html__( 'auto (follow the visitor\'s OS), light, dark, or a hex background color like #FAF7F2.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'Enter auto, light, dark, or a hex background color such as #FAF7F2. With auto, the comments match your page\'s background.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="et-lang"><?php echo esc_html__( 'Language', 'threadbridge-comments-for-echothread' ); ?></label></th>
 					<td>
 						<select id="et-lang" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[lang]">
-							<option value="auto" <?php selected( 'auto', $settings['lang'] ); ?>><?php echo esc_html__( 'Auto — match each visitor\'s browser', 'threadbridge-comments-for-echothread' ); ?></option>
+							<option value="auto" <?php selected( 'auto', $settings['lang'] ); ?>><?php echo esc_html__( 'Auto (each visitor\'s browser language)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="en" <?php selected( 'en', $settings['lang'] ); ?>><?php echo esc_html__( 'English', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="ko" <?php selected( 'ko', $settings['lang'] ); ?>><?php echo esc_html__( 'Korean (한국어)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="it" <?php selected( 'it', $settings['lang'] ); ?>><?php echo esc_html__( 'Italian (Italiano)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="zh" <?php selected( 'zh', $settings['lang'] ); ?>><?php echo esc_html__( 'Simplified Chinese (简体中文)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="el" <?php selected( 'el', $settings['lang'] ); ?>><?php echo esc_html__( 'Modern Greek (Ελληνικά)', 'threadbridge-comments-for-echothread' ); ?></option>
 						</select>
-						<p class="description"><?php echo esc_html__( 'The widget interface language. "Auto" follows each visitor\'s browser; pick one to show the same language to everyone. Comment text is never translated.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'The language of the buttons and labels. Pick one to show it to everyone. Comments themselves are not translated.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -1071,14 +1071,14 @@ function echothread_comments_settings_page() {
 							<option value="labelled" <?php selected( 'labelled', $settings['auth_button_style'] ); ?>><?php echo esc_html__( 'Text labels (default)', 'threadbridge-comments-for-echothread' ); ?></option>
 							<option value="icons" <?php selected( 'icons', $settings['auth_button_style'] ); ?>><?php echo esc_html__( 'Icons only', 'threadbridge-comments-for-echothread' ); ?></option>
 						</select>
-						<p class="description"><?php echo esc_html__( 'Choose "Icons only" when a narrow column makes "Continue with ..." buttons feel cramped. The icons keep accessible labels for screen readers.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'Icons take less room in a narrow column. Screen readers still read out the name of each one.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="et-accent"><?php echo esc_html__( 'Accent color', 'threadbridge-comments-for-echothread' ); ?></label></th>
 					<td>
 						<input id="et-accent" type="text" class="regular-text" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[accent_color]" value="<?php echo esc_attr( $settings['accent_color'] ); ?>" placeholder="#e8353a" />
-						<p class="description"><?php echo esc_html__( 'Optional hex color for buttons and links. Leave blank to use the EchoThread default.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'A hex color for buttons and links. Leave it blank for EchoThread\'s own color.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 			</table>
@@ -1086,13 +1086,13 @@ function echothread_comments_settings_page() {
 		</form>
 
 		<hr />
-		<h2><?php echo esc_html__( 'Migrating from another comment system?', 'threadbridge-comments-for-echothread' ); ?></h2>
+		<h2><?php echo esc_html__( 'Moving your existing comments', 'threadbridge-comments-for-echothread' ); ?></h2>
 		<p>
 			<?php
 			printf(
 				wp_kses(
 					/* translators: 1: WP export link, 2: EchoThread import docs link. */
-					__( 'Export your existing WordPress comments from <a href="%1$s">Tools &rarr; Export</a> (WXR), then import them in your <a href="%2$s" target="_blank" rel="noopener">EchoThread dashboard</a> so no conversations are lost.', 'threadbridge-comments-for-echothread' ),
+					__( 'For WordPress comments, download the file from <a href="%1$s">Tools &rarr; Export</a> and import it in your EchoThread dashboard. The <a href="%2$s" target="_blank" rel="noopener">import guide</a> has the steps, and covers Disqus too.', 'threadbridge-comments-for-echothread' ),
 					array(
 						'a' => array(
 							'href'   => array(),
@@ -1106,7 +1106,7 @@ function echothread_comments_settings_page() {
 			);
 			?>
 		</p>
-		<p class="description"><?php echo esc_html__( 'EchoThread adds no tracking or advertising to your site. This plugin only loads the comment widget.', 'threadbridge-comments-for-echothread' ); ?></p>
+		<p class="description"><?php echo esc_html__( 'EchoThread shows no ads and uses no third-party trackers. It counts visits without cookies, and you can turn that off in your EchoThread site settings.', 'threadbridge-comments-for-echothread' ); ?></p>
 	</div>
 	<?php
 }

@@ -4,7 +4,7 @@ Tags: comments, comment moderation, spam protection, threaded comments, privacy
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.2
+Stable tag: 1.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -88,7 +88,7 @@ Set placement to **Manual** and add the `[echothread]` shortcode wherever you wa
 
 The number comes from WordPress's own comment table, which stops changing once EchoThread hosts your comments. If you had comments before, you see the old total. If you never had any, you see zero.
 
-Check that **Archive comment counts** is ticked in **Settings → EchoThread Comments**. It is on by default, and it replaces those numbers with the ones from EchoThread. If EchoThread can't be reached, readers see the number your theme printed.
+Tick **Archive comment counts** in **Settings → EchoThread Comments** to replace those numbers with the ones from EchoThread. New installs have it on. If you first set up the plugin before version 1.3.0, it stays off until you tick it. If EchoThread can't be reached, readers see the number your theme printed.
 
 = Can I put a comment count somewhere myself? =
 
@@ -106,6 +106,11 @@ If the count is inside a link to the post, clicking it takes the reader straight
 4. The same thread at phone width.
 
 == Changelog ==
+
+= 1.5.3 =
+* Changed: the help text on the settings page is clearer. It now explains that the "auto" theme matches your page's background, that the widget counts visits without cookies, and that the `[echothread-count]` shortcode needs **Archive comment counts** ticked.
+* Fixed: a link on the settings page was labelled "EchoThread dashboard" but opened the import guide. The label now says so.
+* Your settings stay as they are, and comments work the same way as before.
 
 = 1.5.2 =
 * Added: a FAQ on the October 2026 PHP security release, explaining that the flaws are in PHP itself and how to check your host has applied the fix. No code changes.
@@ -154,6 +159,9 @@ If the count is inside a link to the post, clicking it takes the reader straight
 * Initial release: settings page (shortname, API key, placement, theme, accent color), replace/append/shortcode placement, async widget loading, WXR migration guidance, multisite-safe uninstall.
 
 == Upgrade Notice ==
+
+= 1.5.3 =
+Clearer help text on the settings page. No change to your settings or comments.
 
 = 1.5.2 =
 Documentation only: adds a FAQ on the October 2026 PHP security release.

@@ -3,7 +3,7 @@
  * Plugin Name:       Comments – EchoThread
  * Plugin URI:        https://echothread.io/docs#wordpress
  * Description:       Replace WordPress or Disqus comments with EchoThread: threaded replies, emoji reactions and spam filtering. No ads and no third-party trackers.
- * Version:           1.5.3
+ * Version:           1.5.4
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            cigan1
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.3' );
+define( 'ECHOTHREAD_COMMENTS_VERSION', '1.5.4' );
 define( 'ECHOTHREAD_COMMENTS_OPTION', 'echothread_comments_settings' );
 define( 'ECHOTHREAD_COMMENTS_WIDGET_SRC', 'https://cdn.echothread.io/widget.js' );
 define( 'ECHOTHREAD_COMMENTS_COUNT_SRC', 'https://cdn.echothread.io/count.js' );
@@ -1015,7 +1015,7 @@ function echothread_comments_settings_page() {
 							<input type="checkbox" name="<?php echo esc_attr( ECHOTHREAD_COMMENTS_OPTION ); ?>[counts]" value="1" <?php checked( '1', $settings['counts'] ); ?> />
 							<?php echo esc_html__( 'Show EchoThread comment counts on category, archive and home pages', 'threadbridge-comments-for-echothread' ); ?>
 						</label>
-						<p class="description"><?php echo esc_html__( 'WordPress\'s own counts stop changing once EchoThread hosts your comments. Leave this ticked to show the current number. If EchoThread can\'t be reached, readers see the number your theme printed. The [echothread-count] shortcode also needs this ticked.', 'threadbridge-comments-for-echothread' ); ?></p>
+						<p class="description"><?php echo esc_html__( 'WordPress\'s own counts stop changing once EchoThread hosts your comments. Tick this box to show EchoThread\'s number instead. If EchoThread can\'t be reached, readers see the number your theme printed. The [echothread-count] shortcode also needs it ticked.', 'threadbridge-comments-for-echothread' ); ?></p>
 					</td>
 				</tr>
 				<tr>
